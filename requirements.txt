@@ -4,3 +4,4 @@ numpy
 scikit-learn
 fastapi
 uvicorn
+email-validator>=2.0
