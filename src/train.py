@@ -44,12 +44,14 @@ def load_data() -> pd.DataFrame:
 
 def prepare_data(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series]:
     df = df.copy()
-    if df["price"].dtype == "object":
-        df["price"] = (
-            df["price"].str.replace("$", "", regex=False)
-            .str.replace(",", "", regex=False)
-            .astype(float)
-        )
+    if not pd.api.types.is_numeric_dtype(df["price"]):
+    df["price"] = (
+        df["price"].astype(str)
+        .str.replace("$", "", regex=False)
+        .str.replace(",", "", regex=False)
+        .astype(float)
+    )
+
     df = df.dropna(subset=["price"]).copy()
 
     X = df[NUMERIC_COLUMNS + CATEGORY_COLUMNS].copy()
