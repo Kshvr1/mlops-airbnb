@@ -45,18 +45,18 @@ def load_data() -> pd.DataFrame:
 def prepare_data(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series]:
     df = df.copy()
     if not pd.api.types.is_numeric_dtype(df["price"]):
-    df["price"] = (
-        df["price"].astype(str)
-        .str.replace("$", "", regex=False)
-        .str.replace(",", "", regex=False)
-        .astype(float)
-    )
-
+        df["price"] = (
+            df["price"].astype(str)
+            .str.replace("$", "", regex=False)
+            .str.replace(",", "", regex=False)
+            .astype(float)
+        )
     df = df.dropna(subset=["price"]).copy()
 
     X = df[NUMERIC_COLUMNS + CATEGORY_COLUMNS].copy()
     y = df["price"].copy()
     return X, y
+
 
 def build_pipeline(model_type: str = "ridge", **model_params) -> Pipeline:
     numeric_pipeline = Pipeline([
