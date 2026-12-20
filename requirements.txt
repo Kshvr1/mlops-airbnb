@@ -8,3 +8,5 @@ email-validator>=2.0
 mlflow
 pytest
 httpx
+streamlit
+matplotlib
