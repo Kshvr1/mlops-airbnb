@@ -62,3 +62,36 @@ curl -X POST "http://localhost:8000/predict" \
     "room_type": "Entire home/apt"
   }'
 ```
+
+---
+
+## Часть 2: MLflow, тестирование, CI и Streamlit (ДЗ2)
+
+### 1. Трекинг экспериментов в MLflow (`03_mlflow.ipynb`)
+* Ноутбук переиспользует функции загрузки и подготовки данных (`load_data`, `prepare_data`, `build_pipeline`) из `src/train.py`.
+* Проведено сравнение моделей `Ridge` и `RandomForestRegressor` с различными гиперпараметрами (`alpha`, `n_estimators`, `max_depth`).
+* Логируются параметры, метрики на тестовой выборке (`test_mae`, `test_rmse`, `test_r2`) и сами пайплайны в формате `cloudpickle`.
+* Сводная таблица экспериментов формируется через `mlflow.search_runs()`.
+
+### 2. Автотесты (`tests/test_pipeline.py`)
+Тесты работают изолированно без доступа к S3 и Docker (с использованием моков и синтетических данных) и проверяют:
+* чтение и предобработку данных (`load_data`, `prepare_data`);
+* преобразования `ColumnTransformer` и размерность предсказаний `Pipeline`;
+* сериализацию и десериализацию `Pipeline` в `.pkl`;
+* работу эндпоинта `POST /predict` через `FastAPI TestClient`.
+
+Запуск тестов локально:
+```bash
+python -m pytest -v
+```
+
+### 3. CI в GitHub Actions (`.github/workflows/tests.yml`)
+При каждом `push` и `pull_request` в `main` автоматически устанавливаются зависимости из `requirements.txt` и запускается `python -m pytest -v`.
+
+### 4. Локальный анализ предсказаний в Streamlit (`app.py`)
+Дашборд позволяет загрузить CSV с предсказаниями (или включить встроенный демо-режим), просмотреть сводные статистики, графики распределения цен и сравнить базовую и новую выборки.
+
+Запуск приложения:
+```bash
+streamlit run app.py
+```
