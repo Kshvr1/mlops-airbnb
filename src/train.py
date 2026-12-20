@@ -64,7 +64,7 @@ def build_pipeline(model_type: str = "ridge", **model_params) -> Pipeline:
 
     categorical_pipeline = Pipeline([
         ("fill", SimpleImputer(strategy="constant", fill_value="missing")),
-        ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
+        ("encode", OneHotEncoder(handle_unknown="ignore"))
     ])
 
     preprocessor = ColumnTransformer([

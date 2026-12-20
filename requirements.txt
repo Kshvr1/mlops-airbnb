@@ -6,3 +6,5 @@ fastapi
 uvicorn
 email-validator>=2.0
 mlflow
+pytest
+httpx
