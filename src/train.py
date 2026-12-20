@@ -1,11 +1,13 @@
 import os
 import pickle
 from pathlib import Path
+from typing import Tuple
 
 import boto3
 import pandas as pd
 from botocore.exceptions import BotoCoreError, ClientError
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error
@@ -13,11 +15,16 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+NUMERIC_COLUMNS = [
+    "latitude", "longitude", "accommodates",
+    "bathrooms", "bedrooms", "beds", "minimum_nights"
+]
+CATEGORY_COLUMNS = ["neighbourhood_cleansed", "property_type", "room_type"]
 
 def load_data() -> pd.DataFrame:
     bucket = os.getenv("S3_BUCKET", "mlops26-course-bucket")
     key = os.getenv("S3_KEY", "prepared/train.csv")
-    local_path = Path(os.getenv("LOCAL_DATA_PATH", "/app/data/train.csv"))
+    local_path = Path(os.getenv("LOCAL_DATA_PATH", "data/train.csv"))
 
     s3 = boto3.client(
         "s3",
@@ -35,10 +42,8 @@ def load_data() -> pd.DataFrame:
         print(f"Ошибка S3 ({type(e).__name__}): переходим к локальному файлу {local_path}")
         return pd.read_csv(local_path)
 
-
-def main():
-    df = load_data()
-
+def prepare_data(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series]:
+    df = df.copy()
     if df["price"].dtype == "object":
         df["price"] = (
             df["price"].str.replace("$", "", regex=False)
@@ -47,19 +52,11 @@ def main():
         )
     df = df.dropna(subset=["price"]).copy()
 
-    numeric_columns = [
-        "latitude", "longitude", "accommodates",
-        "bathrooms", "bedrooms", "beds", "minimum_nights"
-    ]
-    category_columns = ["neighbourhood_cleansed", "property_type", "room_type"]
-
-    X = df[numeric_columns + category_columns].copy()
+    X = df[NUMERIC_COLUMNS + CATEGORY_COLUMNS].copy()
     y = df["price"].copy()
+    return X, y
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
-
+def build_pipeline(model_type: str = "ridge", **model_params) -> Pipeline:
     numeric_pipeline = Pipeline([
         ("fill", SimpleImputer(strategy="median")),
         ("scale", StandardScaler())
@@ -67,18 +64,35 @@ def main():
 
     categorical_pipeline = Pipeline([
         ("fill", SimpleImputer(strategy="constant", fill_value="missing")),
-        ("encode", OneHotEncoder(handle_unknown="ignore"))
+        ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
     ])
 
     preprocessor = ColumnTransformer([
-        ("numbers", numeric_pipeline, numeric_columns),
-        ("category", categorical_pipeline, category_columns)
+        ("numbers", numeric_pipeline, NUMERIC_COLUMNS),
+        ("category", categorical_pipeline, CATEGORY_COLUMNS)
     ], remainder="drop")
 
-    pipeline = Pipeline([
+    if model_type == "ridge":
+        estimator = Ridge(**model_params)
+    elif model_type == "random_forest":
+        estimator = RandomForestRegressor(random_state=42, n_jobs=-1, **model_params)
+    else:
+        raise ValueError(f"Неизвестный тип модели: {model_type}")
+
+    return Pipeline([
         ("prepare", preprocessor),
-        ("model", Ridge(alpha=1.0))
+        ("model", estimator)
     ])
+
+def main():
+    df = load_data()
+    X, y = prepare_data(df)
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42
+    )
+
+    pipeline = build_pipeline(model_type="ridge", alpha=1.0)
 
     print("Обучаем модель Ridge...")
     pipeline.fit(X_train, y_train)
@@ -94,7 +108,6 @@ def main():
         pickle.dump(pipeline, f)
 
     print(f"Модель успешно сохранена в {model_path}")
-
 
 if __name__ == "__main__":
     main()

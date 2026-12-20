@@ -7,3 +7,6 @@ data/
 secretkeys.py
 
 artifacts/
+mlruns/
+mlflow.db
+mlartifacts/
